@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenClaw – Live Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0d14;
+    --surface: #15151f;
+    --surface2: #1c1c2a;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+    --accent: #ff6b35;
+    --accent-dim: rgba(255,107,53,0.15);
+    --green: #22c55e;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+
+  .topbar { width: 100%; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; gap: 1rem; height: 56px; }
+  .brand { font-size: 16px; font-weight: 600; } .brand span { color: var(--accent); }
+  .version { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(255,107,53,0.3); }
+  .by { font-size: 11px; color: var(--muted); }
+  .status-pill { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--green); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .main { width: 100%; max-width: 780px; padding: 1.5rem 1rem 3rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+  .section-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+
+  .skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .skill-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: border-color 0.15s, background 0.15s; display: flex; flex-direction: column; gap: 6px; }
+  .skill-card:hover { border-color: var(--border2); background: var(--surface2); }
+  .skill-card.active { border-color: var(--accent); background: var(--accent-dim); }
+  .skill-icon { font-size: 20px; line-height: 1; }
+  .skill-name { font-size: 13px; font-weight: 600; }
+  .skill-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 6px 14px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); cursor: pointer; transition: all 0.12s; }
+  .chip:hover, .chip.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  .chat-shell { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .chat-scroll { padding: 1.25rem; min-height: 260px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .chat-scroll::-webkit-scrollbar { width: 4px; }
+  .chat-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .msg-row { display: flex; gap: 10px; align-items: flex-start; }
+  .msg-row.user { flex-direction: row-reverse; }
+  .av { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; background: var(--surface2); border: 1px solid var(--border); }
+  .av.oc { background: var(--accent-dim); border-color: rgba(255,107,53,0.3); }
+  .bubble { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.6; }
+  .bubble.oc { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-top-left-radius: 4px; }
+  .bubble.user { background: var(--accent); color: #fff; border-top-right-radius: 4px; font-weight: 500; }
+
+  .thinking-dots { display: flex; gap: 5px; padding: 12px 16px; }
+  .thinking-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,60%,100%{opacity:0.3} 30%{opacity:1} }
+
+  .step-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); padding: 2px 4px; }
+  .step-row .check { color: var(--green); }
+  .step-row .spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--border2); border-top-color: var(--accent); animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .result-via { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; margin-bottom: 8px; }
+  .result-box { background: var(--bg); border: 1px solid var(--border2); border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.75; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+
+  .input-bar { display: flex; gap: 8px; padding: 14px; border-top: 1px solid var(--border); background: var(--surface); align-items: center; }
+  .input-display { flex: 1; background: var(--surface2); border: 1px solid var(--border2); border-radius: 9px; padding: 10px 14px; font-size: 13px; color: var(--muted); min-height: 42px; display: flex; align-items: center; }
+  .input-display.filled { color: var(--text); }
+  #send-btn { padding: 0 20px; height: 42px; background: var(--accent); color: #fff; border: none; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
+  #send-btn:hover { opacity: 0.85; }
+  #send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  #clear-btn { padding: 0 14px; height: 42px; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); border-radius: 9px; font-size: 13px; cursor: pointer; }
+  #clear-btn:hover { color: var(--text); border-color: var(--border2); }
+
+  .info-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .badge { padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 600; background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.25); }
+
+  .arch { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; }
+  .arch-title { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 14px; }
+  .arch-flow { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0; row-gap: 10px; }
+  .arch-node { text-align: center; padding: 10px 14px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--border2); min-width: 90px; }
+  .arch-node .n-icon { font-size: 20px; margin-bottom: 5px; }
+  .arch-node .n-label { font-size: 11px; font-weight: 600; }
+  .arch-node .n-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .arch-arrow { font-size: 16px; color: var(--accent); padding: 0 6px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="font-size:22px">🦞</div>
+  <div class="brand">Open<span>Claw</span></div>
+  <div class="version">Open Source</div>
+  <div class="by">von Peter Steinberger · Österreich</div>
+  <div class="status-pill"><div class="dot"></div> Agent aktiv</div>
+</div>
+
+<div class="main">
+
+  <div>
+    <div class="section-label">Skill auswählen</div>
+    <div class="skills-grid">
+      <div class="skill-card active" data-skill="email" onclick="selectSkill(this)">
+        <div class="skill-icon">📧</div>
+        <div class="skill-name">E-Mail</div>
+        <div class="skill-desc">E-Mails verfassen & senden</div>
+      </div>
+      <div class="skill-card" data-skill="calendar" onclick="selectSkill(this)">
+        <div class="skill-icon">📅</div>
+        <div class="skill-name">Kalender</div>
+        <div class="skill-desc">Termine verwalten</div>
+      </div>
+      <div class="skill-card" data-skill="search" onclick="selectSkill(this)">
+        <div class="skill-icon">🔍</div>
+        <div class="skill-name">Web-Suche</div>
+        <div class="skill-desc">Infos im Web finden</div>
+      </div>
+      <div class="skill-card" data-skill="remind" onclick="selectSkill(this)">
+        <div class="skill-icon">🔔</div>
+        <div class="skill-name">Erinnerung</div>
+        <div class="skill-desc">Reminders setzen</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">Aufgabe antippen</div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="chat-shell">
+    <div class="chat-scroll" id="chat">
+      <div class="msg-row">
+        <div class="av oc">🦞</div>
+        <div class="bubble oc">Hallo! Ich bin dein OpenClaw-Agent.<br>Wähle einen Skill und tippe eine Aufgabe an — ich erledige sie Schritt für Schritt.</div>
+      </div>
+    </div>
+    <div class="input-bar">
+      <div class="input-display" id="input-display">Aufgabe auswählen…</div>
+      <button id="clear-btn" onclick="clearTask()" title="Zurücksetzen">✕</button>
+      <button id="send-btn" onclick="run()" disabled>▶ Ausführen</button>
+    </div>
+  </div>
+
+  <div class="info-bar">
+    <span><div class="badge">Local-first</div> Läuft auf deinem Gerät</span>
+    <span>•</span>
+    <span>💬 Steuerung via WhatsApp / Telegram</span>
+    <span>•</span>
+    <span>⭐ 302.000 GitHub Stars (April 2026)</span>
+  </div>
+
+  <div class="arch">
+    <div class="arch-title">Wie OpenClaw intern arbeitet</div>
+    <div class="arch-flow">
+      <div class="arch-node"><div class="n-icon">💬</div><div class="n-label">Gateway</div><div class="n-sub">WhatsApp / Telegram</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node"><div class="n-icon">🧠</div><div class="n-label">Agent</div><div class="n-sub">Plant & entscheidet</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node"><div class="n-icon">🛠️</div><div class="n-label">Skills</div><div class="n-sub">E-Mail, Kalender…</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node"><div class="n-icon">💾</div><div class="n-label">Memory</div><div class="n-sub">Lokal gespeichert</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node"><div class="n-icon">✅</div><div class="n-label">Erledigt</div><div class="n-sub">Aufgabe abgeschlossen</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const DATA = {
+  email: {
+    chips: [
+      'E-Mail an Chef wegen Urlaub',
+      'Bewerbung an Firma XY schreiben',
+      'Meeting-Einladung ans Team',
+      'Krankmeldung an Schule senden',
+      'Dankes-E-Mail nach Vorstellungsgespräch',
+    ],
+    responses: {
+      'E-Mail an Chef wegen Urlaub': {
+        steps: ['Empfänger identifiziert: Chef', 'Urlaubszeitraum geprüft', 'E-Mail verfasst', 'Über WhatsApp gesendet'],
+        result: `Betreff: Urlaubsantrag – 14. bis 21. Juli
+
+Hallo Herr Müller,
+
+ich würde gerne vom 14. bis einschließlich 21. Juli Urlaub nehmen und bitte Sie hiermit um Ihre Genehmigung.
+
+In dieser Zeit werde ich alle laufenden Aufgaben vorab abschließen und eine Vertretung organisieren, damit der Betrieb reibungslos weiterläuft.
+
+Über eine kurze Rückmeldung würde ich mich sehr freuen.
+
+Mit freundlichen Grüßen
+Leo`,
+        channel: 'WhatsApp → Gmail'
+      },
+      'Bewerbung an Firma XY schreiben': {
+        steps: ['Empfänger: Firma XY HR', 'Profil analysiert', 'Anschreiben generiert', 'E-Mail gesendet'],
+        result: `Betreff: Bewerbung als Werkstudent – Leo M.
+
+Sehr geehrte Damen und Herren,
+
+mit großem Interesse habe ich Ihre Stellenanzeige gelesen und bewerbe mich hiermit als Werkstudent in Ihrem Unternehmen.
+
+Ich bin aktuell Schüler der 10. Klasse und bringe Kenntnisse in HTML, JavaScript und Firebase mit. Ich bin zuverlässig, lernbereit und freue mich auf neue Herausforderungen.
+
+Meine vollständigen Unterlagen finden Sie im Anhang.
+
+Mit freundlichen Grüßen
+Leo M.`,
+        channel: 'WhatsApp → Gmail'
+      },
+      'Meeting-Einladung ans Team': {
+        steps: ['Teilnehmer aus Kontakten geladen', 'Termin geprüft', 'Einladung verfasst', 'Kalender-Invite gesendet'],
+        result: `Betreff: Einladung: Team-Meeting am Donnerstag, 19. Juni, 14:00 Uhr
+
+Hallo zusammen,
+
+ich lade euch herzlich zu unserem wöchentlichen Team-Meeting ein.
+
+📅 Donnerstag, 19. Juni 2026
+🕑 14:00 – 15:00 Uhr
+📍 Konferenzraum 2 / Google Meet (Link im Anhang)
+
+Agenda:
+1. Status-Update laufende Projekte
+2. Offene Punkte & Fragen
+3. Nächste Schritte
+
+Bitte bestätigt eure Teilnahme.
+
+Viele Grüße
+Leo`,
+        channel: 'WhatsApp → Gmail'
+      },
+      'Krankmeldung an Schule senden': {
+        steps: ['Empfänger: Schulsekretariat', 'Datum ermittelt', 'Krankmeldung formuliert', 'E-Mail gesendet'],
+        result: `Betreff: Krankmeldung – Leo M., Klasse 10b
+
+Sehr geehrte Damen und Herren,
+
+hiermit melde ich meinen Sohn / meine Tochter Leo M. aus der Klasse 10b für den heutigen Tag, den 18. Juni 2026, krank.
+
+Er / Sie ist aufgrund einer Erkrankung nicht in der Lage, am Unterricht teilzunehmen. Ein ärztliches Attest wird bei Bedarf nachgereicht.
+
+Mit freundlichen Grüßen
+Familie M.`,
+        channel: 'WhatsApp → Gmail'
+      },
+      'Dankes-E-Mail nach Vorstellungsgespräch': {
+        steps: ['Gesprächspartner aus Memory geladen', 'Gesprächsnotizen abgerufen', 'Dankes-Mail verfasst', 'Gesendet'],
+        result: `Betreff: Vielen Dank für das Gespräch
+
+Sehr geehrte Frau Schmidt,
+
+vielen Dank für das angenehme Gespräch am gestrigen Tag. Es hat mir sehr gut gefallen, mehr über das Unternehmen und die Stelle zu erfahren.
+
+Das Gespräch hat mein Interesse an der Position noch weiter bestärkt. Ich freue mich auf Ihre Rückmeldung und stehe für Rückfragen jederzeit gerne zur Verfügung.
+
+Mit freundlichen Grüßen
+Leo M.`,
+        channel: 'WhatsApp → Gmail'
+      },
+    }
+  },
+  calendar: {
+    chips: [
+      'Arzttermin Montag 10 Uhr eintragen',
+      'Geburtstag von Lisa am 5. Juli',
+      'Wöchentliches Team-Meeting anlegen',
+      'Prüfung am 25. Juni eintragen',
+      'Fußballtraining jeden Dienstag',
+    ],
+    responses: {
+      'Arzttermin Montag 10 Uhr eintragen': {
+        steps: ['Datum ermittelt: Montag 23. Juni', 'Verfügbarkeit geprüft', 'Termin erstellt', 'Erinnerung gesetzt: 1h vorher'],
+        result: `📅 Termin erstellt
+
+Titel: Arzttermin
+📆 Montag, 23. Juni 2026
+🕙 10:00 – 10:30 Uhr
+📍 Praxis Dr. Berger, Düsseldorf
+
+🔔 Erinnerung: Sonntag, 22. Juni um 20:00 Uhr
+🔔 Erinnerung: Montag, 23. Juni um 09:00 Uhr
+
+Termin wurde in deinen Google Calendar eingetragen.`,
+        channel: 'WhatsApp → Google Calendar'
+      },
+      'Geburtstag von Lisa am 5. Juli': {
+        steps: ['Kontakt "Lisa" in Memory gefunden', 'Datum: 5. Juli eingetragen', 'Jährlich wiederkehrend gesetzt', 'Erinnerung: 2 Tage vorher'],
+        result: `🎂 Geburtstag eingetragen
+
+Für: Lisa
+📆 5. Juli (jährlich wiederkehrend)
+🔔 Erinnerung: 3. Juli – damit du rechtzeitig Bescheid weißt!
+
+Soll ich dir am 3. Juli auch eine Erinnerung via WhatsApp schicken? ✓`,
+        channel: 'WhatsApp → Google Calendar'
+      },
+      'Wöchentliches Team-Meeting anlegen': {
+        steps: ['Zeitslot analysiert', 'Wiederholung: wöchentlich', 'Meeting-Link generiert', 'Teilnehmer eingeladen'],
+        result: `📅 Termin erstellt (wöchentlich)
+
+Titel: Team-Meeting
+📆 Jeden Donnerstag
+🕑 14:00 – 15:00 Uhr
+🔁 Wiederholt sich wöchentlich
+
+Teilnehmer: Team (5 Personen eingeladen)
+📎 Google Meet Link automatisch erstellt
+🔔 Erinnerung: 15 Minuten vorher`,
+        channel: 'WhatsApp → Google Calendar'
+      },
+      'Prüfung am 25. Juni eintragen': {
+        steps: ['Datum: 25. Juni erkannt', 'Lernblock 3 Tage vorher gesetzt', 'Prüfungstermin eingetragen', 'Stressfreier Countdown gestartet'],
+        result: `📝 Prüfungstermin eingetragen
+
+Titel: Prüfung
+📆 Mittwoch, 25. Juni 2026
+🔔 Erinnerung: 24. Juni, 20:00 Uhr
+
+Bonus – Lernblöcke automatisch eingeplant:
+📚 22. Juni: Lernen 16:00 – 18:00 Uhr
+📚 23. Juni: Lernen 16:00 – 18:00 Uhr
+📚 24. Juni: Wiederholung 16:00 – 17:00 Uhr
+
+Viel Erfolg! 💪`,
+        channel: 'WhatsApp → Google Calendar'
+      },
+      'Fußballtraining jeden Dienstag': {
+        steps: ['Wiederholung: wöchentlich dienstags', 'Zeitslot: 18:00 Uhr', 'Termin angelegt', 'Erinnerung: 1h vorher'],
+        result: `⚽ Training eingetragen (wöchentlich)
+
+Titel: Fußballtraining
+📆 Jeden Dienstag
+🕕 18:00 – 19:30 Uhr
+🔁 Wiederholt sich wöchentlich
+🔔 Erinnerung: Dienstags um 17:00 Uhr
+
+Nächster Termin: Dienstag, 24. Juni 2026`,
+        channel: 'WhatsApp → Google Calendar'
+      },
+    }
+  },
+  search: {
+    chips: [
+      'Neueste Infos über OpenClaw',
+      'Wetter in Düsseldorf morgen',
+      'Beste Laptops unter 800€',
+      'Was ist ein KI-Agent?',
+      'Peter Steinberger OpenAI',
+    ],
+    responses: {
+      'Neueste Infos über OpenClaw': {
+        steps: ['Web-Suche gestartet', '12 Quellen gefunden', 'Relevante Infos extrahiert', 'Zusammenfassung erstellt'],
+        result: `🔍 Suchergebnisse: OpenClaw (Juni 2026)
+
+• OpenClaw hat inzwischen über 302.000 GitHub Stars – schnellstes Wachstum in GitHub-Geschichte
+• Entwickler Peter Steinberger ist im Februar 2026 zu OpenAI gewechselt
+• OpenClaw wird als Open-Source-Projekt in einer Stiftung weitergeführt
+• Tencent hat eine Enterprise-Version namens "ClawPro" veröffentlicht (April 2026)
+• Neue Features: Video-Generation, Alibaba Qianwen Unterstützung
+
+Quellen: TrendingTopics, Euronews, Fortune, Wikipedia`,
+        channel: 'WhatsApp → Web'
+      },
+      'Wetter in Düsseldorf morgen': {
+        steps: ['Standort: Düsseldorf erkannt', 'Wetter-API abgerufen', 'Vorhersage geladen', 'Zusammengefasst'],
+        result: `☁️ Wetter Düsseldorf – Donnerstag, 18. Juni 2026
+
+🌡️ 19°C (max. 22°C, min. 15°C)
+🌤️ Teilweise bewölkt, vereinzelt Schauer möglich
+💨 Wind: 15 km/h aus Südwest
+💧 Regenwahrscheinlichkeit: 40%
+
+Empfehlung: Leichte Jacke mitnehmen ✓
+Für die Fahrradtour lieber Nachmittags starten (ab 14 Uhr trockener)`,
+        channel: 'WhatsApp → Wetter-API'
+      },
+      'Beste Laptops unter 800€': {
+        steps: ['Preisvergleich gestartet', '47 Modelle analysiert', 'Top 3 gefiltert', 'Ergebnis bereit'],
+        result: `💻 Top Laptops unter 800€ (Juni 2026)
+
+1. Lenovo IdeaPad Slim 5 – 749€
+   ✓ AMD Ryzen 7, 16GB RAM, sehr gute Akkulaufzeit
+
+2. Acer Swift Go 14 – 699€
+   ✓ Intel Core Ultra 5, leicht (1,25 kg), OLED-Display
+
+3. ASUS VivoBook 15 – 649€
+   ✓ Gutes Preis-Leistungs-Verhältnis, gute Tastatur
+
+Alle bei MediaMarkt & Amazon verfügbar.`,
+        channel: 'WhatsApp → Web'
+      },
+      'Was ist ein KI-Agent?': {
+        steps: ['Wissensbank durchsucht', 'Definition gefunden', 'Einfach erklärt', 'Antwort bereit'],
+        result: `🤖 Was ist ein KI-Agent?
+
+Ein KI-Agent ist ein KI-System, das selbstständig Aufgaben ausführt – ohne dass der Mensch jeden Schritt vorgibt.
+
+Wie ein Assistent, der:
+• selbst plant, welche Schritte nötig sind
+• Tools nutzt (E-Mail, Kalender, Web-Suche…)
+• Ergebnisse prüft und bei Fehlern nachbessert
+• im Hintergrund läuft, ohne ständige Eingabe
+
+OpenClaw ist genau das: ein Agent, der auf deinem eigenen Gerät läuft und über WhatsApp gesteuert wird.`,
+        channel: 'WhatsApp → Wissensbank'
+      },
+      'Peter Steinberger OpenAI': {
+        steps: ['Personensuche: Peter Steinberger', '8 Artikel gefunden', 'Biografie zusammengefasst', 'Fertig'],
+        result: `👤 Peter Steinberger – Kurzprofil
+
+🇦🇹 Österreicher, geb. 1986, aufgewachsen in Oberösterreich
+🎓 Studierte Softwareentwicklung an der TU Wien
+🏢 Gründete 2011 PSPDFKit (PDF-Framework, über 1 Mrd. Geräte)
+
+🦞 Erfand OpenClaw im November 2025 als Hobby-Projekt
+   → 302.000 GitHub Stars in wenigen Monaten
+   → Schnellstes Wachstum in GitHub-Geschichte
+
+🤝 Februar 2026: Wechsel zu OpenAI
+   → OpenClaw bleibt Open Source (Stiftung)
+   → Ziel: "Agent, den auch meine Mutter benutzen kann"`,
+        channel: 'WhatsApp → Web'
+      },
+    }
+  },
+  remind: {
+    chips: [
+      'Medikament täglich um 8 Uhr',
+      'Hausaufgaben heute um 17 Uhr',
+      'Anruf bei Oma nicht vergessen',
+      'Müll rausstellen Mittwoch früh',
+      'Sport-Sachen für morgen einpacken',
+    ],
+    responses: {
+      'Medikament täglich um 8 Uhr': {
+        steps: ['Wiederholung: täglich erkannt', 'Uhrzeit: 08:00 Uhr gesetzt', 'Erinnerung angelegt', 'WhatsApp-Push aktiviert'],
+        result: `🔔 Erinnerung erstellt
+
+Titel: Medikament nehmen 💊
+⏰ Täglich um 08:00 Uhr
+🔁 Wiederholt sich jeden Tag
+
+Benachrichtigung: WhatsApp-Nachricht jeden Morgen
+Erste Erinnerung: Morgen, 18. Juni um 08:00 Uhr
+
+Soll ich dich auch erinnern, falls du es vergisst (Nachhaken um 08:15)?`,
+        channel: 'WhatsApp → Reminder'
+      },
+      'Hausaufgaben heute um 17 Uhr': {
+        steps: ['Datum: heute erkannt', 'Uhrzeit: 17:00 Uhr', 'Erinnerung gesetzt', 'Vorerinnerung: 16:45 Uhr'],
+        result: `🔔 Erinnerung gesetzt
+
+Titel: Hausaufgaben machen 📚
+📆 Heute, 17. Juni 2026
+⏰ 17:00 Uhr
+
+Vorerinnerung: 16:45 Uhr – damit du dich vorbereiten kannst
+Benachrichtigung via WhatsApp ✓`,
+        channel: 'WhatsApp → Reminder'
+      },
+      'Anruf bei Oma nicht vergessen': {
+        steps: ['Kontakt "Oma" in Kontakten gefunden', 'Bester Zeitpunkt ermittelt', 'Erinnerung gesetzt', 'Nummer bereitgestellt'],
+        result: `📞 Erinnerung: Oma anrufen
+
+⏰ Heute um 18:00 Uhr
+📱 Nummer: +49 xxx xxxx xxxx (aus Kontakten)
+
+WhatsApp-Erinnerung wird gesendet.
+Mit einem Klick direkt in der Nachricht anrufen. ✓`,
+        channel: 'WhatsApp → Reminder'
+      },
+      'Müll rausstellen Mittwoch früh': {
+        steps: ['Datum: Mittwoch, 18. Juni', 'Uhrzeit: 07:00 Uhr früh', 'Wöchentlich wiederkehrend?', 'Erinnerung angelegt'],
+        result: `🗑️ Erinnerung gesetzt
+
+Titel: Müll rausstellen
+📆 Mittwoch, 18. Juni 2026
+⏰ 07:00 Uhr (damit du vor der Abholung fertig bist)
+
+Außerdem: Dienstag-Abend-Erinnerung um 21:00 Uhr
+→ "Nicht vergessen: Morgen früh Müll rausstellen!"
+
+Soll ich das jede Woche wiederholen? ✓`,
+        channel: 'WhatsApp → Reminder'
+      },
+      'Sport-Sachen für morgen einpacken': {
+        steps: ['Zeitpunkt: heute Abend', 'Erinnerung: 20:00 Uhr', 'Checkliste generiert', 'Push-Nachricht vorbereitet'],
+        result: `🏃 Erinnerung: Sport-Sachen einpacken
+
+⏰ Heute um 20:00 Uhr
+
+Checkliste, die ich dir schicke:
+☐ Sportschuhe
+☐ Sporttrikot / Shorts
+☐ Wasserflasche
+☐ Handtuch
+☐ Sportbeutel
+
+Benachrichtigung via WhatsApp mit Checkliste ✓`,
+        channel: 'WhatsApp → Reminder'
+      },
+    }
+  }
+};
+
+let currentSkill = 'email';
+let selectedTask = null;
+let running = false;
+
+function selectSkill(el) {
+  document.querySelectorAll('.skill-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  currentSkill = el.dataset.skill;
+  selectedTask = null;
+  document.getElementById('input-display').textContent = 'Aufgabe auswählen…';
+  document.getElementById('input-display').classList.remove('filled');
+  document.getElementById('send-btn').disabled = true;
+  renderChips();
+}
+
+function renderChips() {
+  const container = document.getElementById('chips');
+  container.innerHTML = '';
+  DATA[currentSkill].chips.forEach(task => {
+    const c = document.createElement('div');
+    c.className = 'chip';
+    c.textContent = task;
+    c.onclick = () => selectTask(task, c);
+    container.appendChild(c);
+  });
+}
+
+function selectTask(task, el) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedTask = task;
+  const disp = document.getElementById('input-display');
+  disp.textContent = task;
+  disp.classList.add('filled');
+  document.getElementById('send-btn').disabled = false;
+}
+
+function clearTask() {
+  selectedTask = null;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+  const disp = document.getElementById('input-display');
+  disp.textContent = 'Aufgabe auswählen…';
+  disp.classList.remove('filled');
+  document.getElementById('send-btn').disabled = true;
+}
+
+function scrollChat() {
+  const chat = document.getElementById('chat');
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addMsg(side, html) {
+  const chat = document.getElementById('chat');
+  const row = document.createElement('div');
+  row.className = 'msg-row' + (side === 'user' ? ' user' : '');
+  const av = document.createElement('div');
+  av.className = 'av' + (side === 'oc' ? ' oc' : '');
+  av.textContent = side === 'user' ? '👤' : '🦞';
+  const bub = document.createElement('div');
+  bub.className = 'bubble ' + (side === 'user' ? 'user' : 'oc');
+  bub.innerHTML = html;
+  row.appendChild(av); row.appendChild(bub);
+  chat.appendChild(row);
+  scrollChat();
+}
+
+function addThinking() {
+  const chat = document.getElementById('chat');
+  const row = document.createElement('div');
+  row.className = 'msg-row'; row.id = 'thinking';
+  const av = document.createElement('div');
+  av.className = 'av oc'; av.textContent = '🦞';
+  const dots = document.createElement('div');
+  dots.className = 'thinking-dots';
+  dots.innerHTML = '<span></span><span></span><span></span>';
+  row.appendChild(av); row.appendChild(dots);
+  chat.appendChild(row); scrollChat();
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinking');
+  if (el) el.remove();
+}
+
+function addStep(text, done) {
+  const chat = document.getElementById('chat');
+  const s = document.createElement('div');
+  s.className = 'step-row';
+  s.innerHTML = done ? `<span class="check">✓</span> <span>${text}</span>` : `<div class="spin"></div> <span>${text}</span>`;
+  chat.appendChild(s); scrollChat();
+  return s;
+}
+
+async function run() {
+  if (!selectedTask || running) return;
+  const data = DATA[currentSkill].responses[selectedTask];
+  if (!data) return;
+  running = true;
+  document.getElementById('send-btn').disabled = true;
+
+  addMsg('user', selectedTask);
+
+  await new Promise(r => setTimeout(r, 300));
+  addThinking();
+  await new Promise(r => setTimeout(r, 700));
+  removeThinking();
+
+  const stepEls = [];
+  for (const step of data.steps) {
+    const el = addStep(step, false);
+    stepEls.push({ el, text: step });
+    await new Promise(r => setTimeout(r, 550));
+    el.innerHTML = `<span class="check">✓</span> <span>${step}</span>`;
+    scrollChat();
+  }
+
+  await new Promise(r => setTimeout(r, 400));
+
+  const resultHtml = `
+    <div>
+      <div class="result-via">📲 Via ${data.channel} · Erledigt</div>
+      <div class="result-box">${data.result.replace(/\n/g, '<br>')}</div>
+    </div>`;
+  addMsg('oc', resultHtml);
+
+  running = false;
+  document.getElementById('send-btn').disabled = false;
+  clearTask();
+}
+
+renderChips();
+</script>
+</body>
+</html>
